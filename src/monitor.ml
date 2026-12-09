@@ -1282,14 +1282,14 @@ module MFormula = struct
 
   let rec var_tt x = function
     | MTT | MFF -> []
-    | MEqConst _ -> []
+    | MEqConst (y, c) -> if String.equal x y then [Dom.tt_of_domain c] else []
     | MPredicate (r, trms) -> (match (List.findi trms ~f:(fun i y -> Pred.Term.equal (Var x) y)) with
                                | None -> []
                                | Some (i, _) -> let props = Hashtbl.find_exn Pred.Sig.table r in
                                                 [snd (List.nth_exn props.ntconsts i)])
+    | MExists (y, _, f)
+      | MForall (y, _, f) -> if String.equal x y then [] else var_tt x f
     | MNeg f
-      | MExists (_, _, f)
-      | MForall (_, _, f)
       | MPrev (_, f, _, _)
       | MNext (_, f, _, _)
       | MOnce (_, f, _, _)
@@ -1303,6 +1303,14 @@ module MFormula = struct
       | MSince (_, f, g, _, _)
       | MUntil (_, f, g, _, _) -> var_tt x f @ var_tt x g
 
+  (* Every free occurrence of x is in a predicate or an equality, so the
+     fallback is only reached when x does not occur free in f (the parser
+     rejects unused bound variables, but not ones that only occur under an
+     inner quantifier rebinding x), where its type is irrelevant *)
+  let bound_var_tt x mf = match var_tt x mf with
+    | tt :: _ -> tt
+    | [] -> Dom.TInt
+
   let rec init = function
     | Formula.TT -> MTT
     | Formula.FF -> MFF
@@ -1313,8 +1321,8 @@ module MFormula = struct
     | Formula.Or (f, g) -> MOr (init f, init g, ([], []))
     | Formula.Imp (f, g) -> MImp (init f, init g, ([], []))
     | Formula.Iff (f, g) -> MIff (init f, init g, ([], []))
-    | Formula.Exists (x, f) -> let mf = init f in MExists (x, List.hd_exn (var_tt x mf), mf)
-    | Formula.Forall (x, f) -> let mf = init f in MForall (x, List.hd_exn (var_tt x mf), mf)
+    | Formula.Exists (x, f) -> let mf = init f in MExists (x, bound_var_tt x mf, mf)
+    | Formula.Forall (x, f) -> let mf = init f in MForall (x, bound_var_tt x mf, mf)
     | Formula.Prev (i, f) -> MPrev (i, init f, true, ([], []))
     | Formula.Next (i, f) -> MNext (i, init f, true, [])
     | Formula.Once (i, f) -> MOnce (i, init f, [], Leaf (Once.init ()))

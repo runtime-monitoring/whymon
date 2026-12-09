@@ -1713,7 +1713,7 @@ let mstep mode vars ts db (ms: MState.t) is_vis =
   let tstps = List.zip_exn (List.take (Queue.to_list ms.ts_waiting) (List.length expls))
                 (List.range ms.tp_out (ms.tp_out + List.length expls)) in
   let tsdbs = match mode with
-    | Out.Plain.VERIFIED -> Queue.enqueue ms.tsdbs (ts, db); ms.tsdbs
+    | Out.Plain.VERIFIED | Out.Plain.DEBUG -> Queue.enqueue ms.tsdbs (ts, db); ms.tsdbs
     | _ -> ms.tsdbs in
   (List.zip_exn tstps expls,
    { ms with
